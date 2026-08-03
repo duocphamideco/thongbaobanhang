@@ -180,8 +180,26 @@ select.sel:focus{outline:none;border-color:var(--red)}
   animation:flagpop .5s cubic-bezier(.2,1.4,.4,1) both;
 }
 @keyframes flagpop{from{transform:scale(.5);opacity:0}}
-.shot{background:var(--mist);cursor:zoom-in;position:relative;line-height:0}
-.shot img{width:100%;height:auto}
+.shot{background:var(--mist);cursor:zoom-in;position:relative;line-height:0;overflow:hidden}
+.shot img{width:100%;height:auto;transition:transform .35s cubic-bezier(.2,.7,.3,1)}
+.notice:hover .shot img{transform:scale(1.045)}
+.shot .shade{
+  position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);
+  opacity:0;transition:opacity .2s;pointer-events:none;
+}
+.notice:hover .shot .shade{opacity:1}
+.dl-btn{
+  position:absolute;right:10px;bottom:10px;z-index:3;
+  width:38px;height:38px;border-radius:10px;
+  background:rgba(20,22,26,.55);backdrop-filter:blur(4px);
+  color:#fff;display:grid;place-items:center;
+  opacity:0;transform:translateY(6px);transition:.18s;
+  box-shadow:0 6px 16px rgba(0,0,0,.25);
+}
+.notice:hover .dl-btn{opacity:1;transform:translateY(0)}
+.dl-btn:hover{background:var(--red);box-shadow:0 8px 20px rgba(238,58,35,.45)}
+.dl-btn svg{width:18px;height:18px}
+@media (hover:none){.dl-btn{opacity:1;transform:none}.shot .shade{opacity:1;background:linear-gradient(180deg,rgba(0,0,0,0) 65%,rgba(0,0,0,.45) 100%)}}
 .notice .body{padding:14px 16px 15px;border-top:1px solid var(--line)}
 .notice h3{
   font-family:var(--display);font-weight:800;font-size:15.5px;line-height:1.28;margin:0 0 9px;
@@ -258,6 +276,8 @@ select.sel:focus{outline:none;border-color:var(--red)}
   display:flex;gap:11px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;
 }
 .mitem img{width:66px;height:66px;object-fit:cover;border-radius:9px;flex:none;background:var(--mist);cursor:zoom-in}
+.mini.dl{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.mini.dl:hover{border-color:var(--red);color:var(--red-deep)}
 .mitem .mf{flex:1;min-width:0}
 .mitem .mt{font-weight:800;font-size:13px;line-height:1.3;margin-bottom:4px;word-break:break-word}
 .mitem .mm{font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:8px}
@@ -291,6 +311,9 @@ select.sel:focus{outline:none;border-color:var(--red)}
 .viewer .nav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.13);color:#fff;font-size:24px;display:grid;place-items:center}
 .viewer .nav:hover{background:var(--red)}
 .viewer .prev{left:16px}.viewer .next{right:16px}
+.viewer .dl{position:absolute;top:18px;right:74px;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
+.viewer .dl:hover{background:var(--red)}
+.viewer .dl svg{width:20px;height:20px}
 .viewer .rail-b{position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(135deg,var(--red) 0 14px,#fff 14px 28px)}
 
 #alertBox{
@@ -479,6 +502,7 @@ select.sel:focus{outline:none;border-color:var(--red)}
 <!-- LIGHTBOX -->
 <div class="viewer" id="viewer">
   <button class="close" onclick="closeViewer()" aria-label="Đóng">×</button>
+  <button class="dl" id="vDl" title="Tải ảnh" aria-label="Tải ảnh"></button>
   <button class="nav prev" onclick="stepViewer(-1)" aria-label="Trước">‹</button>
   <button class="nav next" onclick="stepViewer(1)" aria-label="Sau">›</button>
   <figure>
@@ -631,6 +655,23 @@ castRef.on("value", s => {
   showAlert(c);
 });
 
+/* ============ TẢI ẢNH VỀ MÁY ============ */
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>';
+function escAttr(s) { return String(s).replace(/'/g, "&#39;").replace(/"/g, "&quot;"); }
+function slugify(s) {
+  return String(s || "anh").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "anh";
+}
+function downloadImg(dataUrl, title) {
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = slugify(title) + ".jpg";
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("Đang tải ảnh…", "ok");
+}
+$("#vDl").innerHTML = ICON_DL;
+$("#vDl").onclick = () => { const it = VIEW[vIndex]; if (it) downloadImg(it.img, it.title); };
+
 /* ============ HIỂN THỊ BẢNG TIN ============ */
 function filterSort() {
   const q = noMark($("#q").value.trim());
@@ -655,7 +696,11 @@ function render() {
     <article class="notice ${hot ? "hot" : ""}" data-i="${i}">
       <div class="idx">${String(i + 1).padStart(2, "0")}</div>
       ${hot ? '<div class="flag">MỚI PHÁT</div>' : ""}
-      <div class="shot" onclick="openViewer(${i})"><img src="${it.img}" alt="${esc(it.title)}" loading="lazy"></div>
+      <div class="shot" onclick="openViewer(${i})">
+        <img src="${it.img}" alt="${esc(it.title)}" loading="lazy">
+        <div class="shade"></div>
+        <button class="dl-btn" title="Tải ảnh" onclick="event.stopPropagation(); downloadImg('${it.img}','${escAttr(it.title || 'anh')}')">${ICON_DL}</button>
+      </div>
       <div class="body">
         <h3>${esc(it.title || "Không tiêu đề")}</h3>
         <div class="meta">
@@ -896,6 +941,7 @@ function renderManage() {
         <div class="mm">${fmtFull(it.at)} ${it.castAt ? "· ĐÃ THÔNG BÁO " + fmtTime(it.castAt) : ""}</div>
         <div class="acts">
           <button class="mini go" onclick="castItem('${it.id}')">🔔 Thông báo</button>
+          <button class="mini dl" onclick="downloadImg('${it.img}','${escAttr(it.title || 'anh')}')">⬇ Tải ảnh</button>
           <button class="mini edit" onclick="renameItem('${it.id}')">✎ Sửa tiêu đề</button>
           <button class="mini rm" onclick="removeItem('${it.id}')">🗑 Xóa</button>
         </div>
